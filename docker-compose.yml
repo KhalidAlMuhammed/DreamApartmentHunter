@@ -1,0 +1,59 @@
+x-app-env: &app-env
+  DATABASE_URL: postgres://${POSTGRES_USER:-dearmnyc}:${POSTGRES_PASSWORD:-dearmnyc}@db:5432/${POSTGRES_DB:-dearmnyc}
+  GEMINI_API_KEY: ${GEMINI_API_KEY}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+  TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+  PARALLEL_API_KEY: ${PARALLEL_API_KEY:-}
+  MIN_SCORE: ${MIN_SCORE:-7}
+  USER_AGENT: ${USER_AGENT:-Mozilla/5.0 (compatible; DearmNYC/1.0)}
+  REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-DearmNYC/1.0 (apartment-hunt-bot)}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dearmnyc}
+      POSTGRES_USER: ${POSTGRES_USER:-dearmnyc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dearmnyc}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    # No host port mapping — your machine already has Postgres on 5432.
+    # To psql into the container: `docker compose exec db psql -U dearmnyc -d dearmnyc`
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dearmnyc} -d ${POSTGRES_DB:-dearmnyc}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  init:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *app-env
+    command: ["python", "-m", "src.bootstrap"]
+    restart: "no"
+
+  agent:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment: *app-env
+    command: ["supercronic", "/app/crontab"]
+
+  listener:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment: *app-env
+    command: ["python", "-m", "src.listener"]
+
+volumes:
+  dbdata:

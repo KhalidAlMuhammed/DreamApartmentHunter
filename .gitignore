@@ -1,0 +1,36 @@
+# --- Secrets / personal config ---
+.env
+.env.*
+!.env.example
+seed/seed.sql
+!seed/seed.example.sql
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# --- Editors ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# --- Probe / scratch artifacts ---
+# (api response dumps, throwaway test JSON, etc.)
+*.scratch.json
+ohana_*.json
+ohana_*.txt
+yiran_*.json
+api_test.json
+tmp.json
+
+# --- Docker / runtime ---
+*.log
+postgres-data/

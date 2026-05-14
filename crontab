@@ -1,0 +1,1 @@
+*/25 * * * * cd /app && python -m src.main

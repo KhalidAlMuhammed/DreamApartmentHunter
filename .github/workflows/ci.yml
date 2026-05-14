@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Compile
+        run: python -m compileall src scripts
+      - name: Smoke import every module
+        run: |
+          for mod in src.config src.models src.db src.scraper \
+                     src.scraper_parallel src.scraper_ohana_api \
+                     src.enricher src.scorer src.notifier \
+                     src.main src.listener src.bootstrap; do
+            echo "import $mod"
+            python -c "import $mod"
+          done
+        env:
+          # Stub env so imports that read at module load don't crash
+          DATABASE_URL: postgres://test:test@localhost/test
+          GEMINI_API_KEY: stub
+          TELEGRAM_BOT_TOKEN: stub
+          TELEGRAM_CHAT_ID: "0"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t dearm:ci .
+      - name: Verify entrypoint binaries exist
+        run: |
+          docker run --rm dearm:ci which supercronic
+          docker run --rm dearm:ci python -c "import src; print('ok')"
